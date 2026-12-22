@@ -1,0 +1,30 @@
+// Optional browser smoke test. Install Playwright and set EDGE_PATH if needed.
+const { chromium } = require("playwright");
+const { pathToFileURL } = require("node:url");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"});
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(pathToFileURL(path.resolve(__dirname,"../index.html")).href);
+  const go=async name=>page.locator('[data-page="'+name+'"]').click();
+  assert.match(await page.locator("h1").innerText(),/Welcome/);
+  await go("assistant");await page.getByRole("button",{name:"Sleep routine"}).click();
+  assert.match(await page.locator("#response").innerText(),/Sleep routines/);
+  await page.locator("#question").fill("unmatched xyz");await page.locator("#ask").click();
+  assert.match(await page.locator("#response").innerText(),/No matching/);
+  await go("insights");await page.locator("#measure").selectOption("water");
+  assert.equal(await page.locator(".barrow").count(),7);
+  await go("wellness");await page.locator("#focus").selectOption("activity");
+  assert.match(await page.locator("#suggestions").innerText(),/movement/);
+  await go("reminders");await page.locator("#rname").fill("Sample visit");
+  await page.locator("#rtime").fill("2027-01-01T10:30");
+  await page.locator("#remform button").click();
+  await page.locator("#list .item").last().getByRole("button").click();
+  assert.match(await page.locator("#list .item").last().innerText(),/Completed/);
+  await go("review");await page.locator("#ack").check();await page.locator("#mark").click();
+  assert.match(await page.locator("#status").innerText(),/recorded/);
+  assert.deepEqual(errors,[]);
+  await browser.close();console.log("All MediMind smoke tests passed.");
+})().catch(e=>{console.error(e);process.exitCode=1});
